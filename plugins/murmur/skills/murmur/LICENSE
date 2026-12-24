@@ -1,0 +1,25 @@
+Murmur skill and its command line tool
+Copyright (c) 2026 Adam Hunger. All rights reserved.
+
+Free to use. You may, at no charge:
+
+  - download, install and run this software, as it is, for any purpose,
+    private or commercial, by a person or by an AI agent acting for one;
+  - make the copies needed to do that;
+  - pass on complete, unchanged copies, as long as this notice goes with them.
+
+Without written permission you may not:
+
+  - sell this software, or charge for access to it;
+  - distribute changed versions of it, or works built from its source;
+  - remove or alter this notice.
+
+The shared maps this tool can start are carried by a service at
+adamhunger.dev. That service is offered as it is, without charge and without
+any promise: it may be limited, changed or withdrawn at any time.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING FROM THE
+SOFTWARE OR ITS USE.

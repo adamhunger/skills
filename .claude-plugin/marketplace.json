@@ -1,0 +1,15 @@
+{
+  "name": "adamhunger",
+  "owner": {
+    "name": "Adam Hunger"
+  },
+  "description": "Free skills for AI agents",
+  "plugins": [
+    {
+      "name": "murmur",
+      "source": "./plugins/murmur",
+      "description": "Read and edit mind maps in Murmur, as a participant alongside people",
+      "category": "productivity"
+    }
+  ]
+}

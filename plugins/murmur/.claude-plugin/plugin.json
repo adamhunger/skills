@@ -1,0 +1,8 @@
+{
+  "name": "murmur",
+  "description": "Read and edit mind maps in Murmur without a screen, as a participant alongside people - a live shared map behind a link containing \"#join=\", or a map file on disk (.mup, or .json).",
+  "author": {
+    "name": "Adam Hunger"
+  },
+  "homepage": "https://adamhunger.dev/murmur/"
+}
