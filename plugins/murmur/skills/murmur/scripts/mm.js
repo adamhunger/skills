@@ -43,7 +43,7 @@
 //                                        Started from a file, the shared map is kept in that file while you are in it
 //   mm started                           the shared maps started from here that have not been ended
 //   mm end                               end the shared map you started: the one joined, or --started <n>, or the link's
-//   mm --file <path> new title="..."     make a new map file with one node
+//   mm --file <path> new title="..."     make a new map file with one node; name it <something>.murmur, Murmur's own kind of file
 //
 //   --by <name>     who is asking (default: $MURMUR_BY, or "cli")
 //   --base <rev>    refuse unless the map is still at this revision
@@ -74,6 +74,10 @@ const argv = process.argv.slice(2);
 // Settings from the environment are named MURMUR_...; the tool was first called
 // mindmap, and a setting under that name (MINDMAP_...) is still read.
 const env = (name) => process.env[`MURMUR_${name}`] ?? process.env[`MINDMAP_${name}`];
+// How a map file is written. A file named .murmur is Murmur's own: it carries the
+// address of its schema in front, as does any file that already did. A .mup file
+// is written exactly as MindMup has it.
+const asFile = (file, json, named) => JSON.stringify(/\.murmur$/i.test(file) || named ? { $schema: mup.SCHEMA, ...json } : json, null, 1);
 const opt = { by: env('BY') || 'cli', url: env('URL') || 'http://localhost:4747' };
 const words = [];
 for (let i = 0; i < argv.length; i++) {
@@ -168,7 +172,7 @@ if ((opt.share || starting) && !APART.includes(words[0])) {
   } catch (err) {
     fail(`Could not ${starting ? 'start' : 'open'} the shared map: ${err.message}`);
   }
-  if (starting) keepStarted([...started(), { title: starting.title, at: new Date().toISOString(), link: opt.share, owner, ...(starting.file ? { file: starting.file, kept: sum(fs.readFileSync(starting.file, 'utf8')) } : {}) }]);
+  if (starting) keepStarted([...started(), { title: starting.title, at: new Date().toISOString(), link: opt.share, owner, ...(starting.file ? { file: starting.file, kept: sum(fs.readFileSync(starting.file, 'utf8')), ...(mup.isOurs(JSON.parse(fs.readFileSync(starting.file, 'utf8'))) ? { named: true } : {}) } : {}) }]);
   // names here are plain ASCII, and no two are alike, capitals aside. An agent may
   // run several commands at once under its own name, but never under a person's.
   const by = cleanName(opt.by);
@@ -233,9 +237,10 @@ async function send(name, verb, { anyway = opt.anyway } = {}) {
   const base = opt.base === undefined ? undefined : Number(opt.base);
   let out;
   if (opt.file) {
-    const host = new MapHost(JSON.parse(fs.readFileSync(opt.file, 'utf8')));
+    const read = JSON.parse(fs.readFileSync(opt.file, 'utf8'));
+    const host = new MapHost(read);
     const r = host.submit(verb, opt.by);
-    if (r.done) fs.writeFileSync(opt.file, JSON.stringify(host.json(), null, 1));
+    if (r.done) fs.writeFileSync(opt.file, asFile(opt.file, host.json(), mup.isOurs(read)));
     out = r.done ? { done: true, ...r.entry } : r;
   } else {
     const held = session ? mayNot(verb, anyway) : null;
@@ -462,7 +467,7 @@ if (!command || command === 'help' || command === '--help') {
       notKept = 'the file was moved or deleted';
     }
     if (notKept) return void process.stderr.write(`no longer kept in ${r.file}: ${notKept}\n`);
-    const text = JSON.stringify(session.host.json(), null, 1);
+    const text = asFile(r.file, session.host.json(), r.named);
     if (sum(text) === r.kept) return;
     try {
       fs.writeFileSync(r.file, text);
@@ -708,7 +713,7 @@ if (!command || command === 'help' || command === '--help') {
   if (!opt.file) fail('"new" makes a map file: say where with --file <path>.');
   const title = verbFrom('new', rest.filter((r) => r.includes('='))).title ?? rest.join(' ');
   try {
-    fs.writeFileSync(opt.file, JSON.stringify(mup.serialize(mup.newDoc(title || 'New map')), null, 1), { flag: 'wx' });
+    fs.writeFileSync(opt.file, asFile(opt.file, mup.serialize(mup.newDoc(title || 'New map'))), { flag: 'wx' });
   } catch (err) {
     fail(err.code === 'EEXIST' ? `${opt.file} is already there: "new" never writes over a map.` : `Could not write ${opt.file}: ${err.message}`, 1);
   }

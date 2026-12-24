@@ -1,6 +1,6 @@
 ---
 name: murmur
-description: Read and edit mind maps in Murmur without a screen, as a participant alongside people - a live shared map behind a link containing "#join=", or a map file on disk (.mup, or .json). Use this whenever the user gives a mind map share link, asks you to join a shared map or a mapping session, or wants a mind map read, summarised, built, extended, restructured, coloured or tidied, even if they only say "add this to the map" or "put that under Risks". Carries its own command line tool, so nothing needs installing.
+description: Read and edit mind maps in Murmur without a screen, as a participant alongside people - a live shared map behind a link containing "#join=", or a map file on disk (.murmur, .mup or .json). Use this whenever the user gives a mind map share link, asks you to join a shared map or a mapping session, or wants a mind map read, summarised, built, extended, restructured, coloured or tidied, even if they only say "add this to the map" or "put that under Risks". Carries its own command line tool, so nothing needs installing.
 license: Free to use. All rights reserved. See the LICENSE file that comes with this skill.
 compatibility: Needs Node.js 22 or newer and a way to run shell commands. Written for any agent that reads Agent Skills; nothing in it depends on one model or product.
 ---
@@ -23,7 +23,7 @@ Three ways in:
 
 - **A shared map someone invites you to**: the user gives you a link containing `#join=`. Other people, and other agents, may be in it at the same moment. Most of this page is about doing that well.
 - **A shared map you start**: when your person wants a new map they can watch or edit with you, and nobody has made one. See "Starting a shared map".
-- **A map file**: a `.mup` file on disk. Nobody else is in it. See "A map file" near the end.
+- **A map file**: a `.murmur` file on disk (or `.mup`, or `.json`). Nobody else is in it. See "A map file" near the end.
 
 ## A shared map
 
@@ -62,7 +62,7 @@ Reading the whole outline after every step wastes your context on a large map. R
 | one node in full: note, styling, line, links | `mm ask node <id>` |
 | what others did since you last read | `mm ask changes` |
 | who is present, and what each has selected | `mm ask who` |
-| the whole map as a file to keep or hand on | `mm ask export > plan.json` |
+| the whole map as a file to keep or hand on | `mm ask export > plan.murmur` |
 
 In the outline each line is `[id] text`, with `+note`, `+folded` and `+left` where they apply. The id in brackets is all you need to name a node; `12` and `"12"` are the same id. Cross links between nodes are listed at the end. A long id is shown cut to its first few characters (`[cost]` for `costs`); the short and the full form both work everywhere.
 
@@ -138,7 +138,7 @@ When your person asks for a new map and wants to see it or work in it with you, 
 
 ```bash
 node "<skill folder>/scripts/mm.js" start title="Launch plan" --by YourName     # a new map with one node
-node "<skill folder>/scripts/mm.js" start --file plan.mup --by YourName         # or from a map file
+node "<skill folder>/scripts/mm.js" start --file plan.murmur --by YourName      # or from a map file
 ```
 
 `start` leaves you joined, exactly as `join` does, and prints the map's `link`. Started from a file, the shared map is also written back to that file a few seconds after each change by anyone, for as long as you are joined, so the file is the kept copy; if something else changes the file meanwhile, the tool stops writing to it and `mm ask who` says so (`notKept`). That link is the invitation, and this is the one time you pass a link on: give it to your person in your answer, once, and say that anyone they send it to can read and change the map. Build the map first if you can (outline, then a batch), so they arrive at something worth looking at, and leave when you are done as usual; the map stays for them.
@@ -151,17 +151,23 @@ A map you started is yours to end, and only yours. The tool keeps what it needs 
 
 ## A map file
 
-For a `.mup` file on disk, nothing needs joining and nobody else is there:
+For a map file on disk, nothing needs joining and nobody else is there:
 
 ```bash
-mm --file plan.mup outline
-mm --file plan.mup add parent=1 title="A new thought"
-mm --file plan.mup do '{"verb":"batch","verbs":[ ... ]}'
-mm --file new.mup new title="Launch plan"      # a new map with one node; never overwrites
-mm --file plan.mup export > plan.json          # the same map as a JSON file that names its schema
+mm --file plan.murmur new title="Launch plan"   # a new map with one node; never overwrites
+mm --file plan.murmur outline
+mm --file plan.murmur add parent=1 title="A new thought"
+mm --file plan.murmur do '{"verb":"batch","verbs":[ ... ]}'
 ```
 
-The same views (`outline`, `find`, `node`) and the same verbs apply, written `verb key=value ...` or as JSON after `do`. A batch is still worth using: it either all happens or the file is untouched. There is no undo across runs for a file, so keep a copy before a large restructure if the file is not under version control. The person can open the file in the editor to see it drawn.
+**When you make a new file, name it `.murmur`.** That is Murmur's own kind of file: JSON that says in its first key (`"$schema"`) what it is, so any tool can recognise it whatever it is called. Two other kinds open and change in exactly the same way, and you keep a file as the kind it already is:
+
+- `.mup`: a file from MindMup, or one a person keeps for it. It is written back in MindMup's form, with nothing added.
+- `.json`: a map exported from Murmur.
+
+To turn any map into a `.murmur` file, export it: `mm --file plan.mup export > plan.murmur` (in a shared map, `mm ask export > plan.murmur`).
+
+The same views (`outline`, `find`, `node`) and the same verbs apply, written `verb key=value ...` or as JSON after `do`. A batch is still worth using: it either all happens or the file is untouched. There is no undo across runs for a file, so keep a copy before a large restructure if the file is not under version control. A person opens the file with Import in the editor to see it drawn.
 
 ## More
 
