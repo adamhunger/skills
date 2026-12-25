@@ -42,7 +42,9 @@
 //   mm start --file <path>               which is the invitation to give to others. From a map file, or new with one node.
 //                                        Started from a file, the shared map is kept in that file while you are in it
 //   mm started                           the shared maps started from here that have not been ended
-//   mm end                               end the shared map you started: the one joined, or --started <n>, or the link's
+//   mm stop                              stop sharing the map you started (the one joined, or --started <n>): nobody can
+//                                        change it any more, and the others can read and copy it for 14 days; then it goes
+//   mm end                               end the shared map you started at once: it is deleted for everyone
 //   mm --file <path> new title="..."     make a new map file with one node; name it <something>.murmur, Murmur's own kind of file
 //
 //   --by <name>     who is asking (default: $MURMUR_BY, or "cli")
@@ -121,7 +123,7 @@ function verbFrom(name, pairs) {
 // A shared map answers the same questions as the server, through its session.
 let session = null;
 if (!opt.share && !opt.file && env('SHARE')) opt.share = env('SHARE');
-const APART = ['join', 'ask', 'leave', 'start', 'started', 'end']; // these talk to a connection kept by another run of this program, or open their own
+const APART = ['join', 'ask', 'leave', 'start', 'started', 'end', 'stop']; // these talk to a connection kept by another run of this program, or open their own
 
 // The shared maps started from here: each with its link and the key that can end it, in a file only this
 // user can read. Whoever starts a share is the only one who can end it, so the key has to outlast the run.
@@ -545,6 +547,14 @@ if (!command || command === 'help' || command === '--help') {
         keepStarted(started().filter((e) => secretOf(e.link) !== secretOf(opt.share)));
         return { ...id, ending: true, title: session.title };
       }
+      if (r.stop) {
+        if (!ownerOf(opt.share)) return { ...id, refused: 'Only the one who started a shared map can stop sharing it, and this one was not started from here.', code: 'owner' };
+        if (keepTimer) (clearTimeout(keepTimer), keep());
+        const until = await session.unshare();
+        if (!until) return { ...id, refused: 'It could not be stopped just now: the shared map is not connected.', code: 'refused' };
+        keepStarted(started().map((e) => (secretOf(e.link) === secretOf(opt.share) ? { ...e, stopped: until } : e)));
+        return { ...id, stopped: true, title: session.title, until: new Date(until).toISOString().slice(0, 10) };
+      }
       if (Array.isArray(r.touching)) return touching(r.touching), { ...id, touching: r.touching, rev: session.head };
       if (r.view) return { ...id, ...(await view(r)), rev: session.head };
       if (r.do) {
@@ -650,9 +660,33 @@ if (!command || command === 'help' || command === '--help') {
   await stayIn({ MURMUR_SHARE: '', MURMUR_START: JSON.stringify({ page, title, ...(opt.file ? { file: path.resolve(opt.file) } : {}) }) }); // the map itself by its path: it may be far too large for an environment
 } else if (command === 'started') {
   const list = started();
-  if (opt.json) show(list.map((e, i) => ({ n: i + 1, title: e.title, at: e.at })));
+  if (opt.json) show(list.map((e, i) => ({ n: i + 1, title: e.title, at: e.at, ...(e.stopped ? { stopped: new Date(e.stopped).toISOString().slice(0, 10) } : {}) })));
   else if (!list.length) say('No shared maps started from here are still kept.');
-  else list.forEach((e, i) => say(`${String(i + 1).padStart(3)}  ${e.at.slice(0, 10)}  ${e.title}`)); // never the links: each is a key
+  else list.forEach((e, i) => say(`${String(i + 1).padStart(3)}  ${e.at.slice(0, 10)}  ${e.title}${e.stopped ? `  (no longer shared; it goes on ${new Date(e.stopped).toISOString().slice(0, 10)})` : ''}`)); // never the links: each is a key
+} else if (command === 'stop') {
+  // Stop sharing, with days of grace: what "Stop sharing" does in the editor.
+  const at = place();
+  const here = opt.share ? null : await knock(at, { hello: true }, 1500).catch(() => null);
+  let out;
+  if (here) {
+    out = await knock(at, { stop: true }, 8000).catch((err) => fail(noSession(at, err)));
+    if (out.refused) fail(`refused: ${out.refused}`, 1);
+  } else {
+    const link = opt.share;
+    if (!link) fail('Stop sharing which map? Join it first, or say --started <n> (see "mm started").');
+    const owner = ownerOf(link);
+    if (!owner) fail('Only the one who started a shared map can stop sharing it, and this one was not started from here.', 1);
+    const { openShare } = await import('./lib/share.js');
+    const s = await openShare({ link, owner }).catch((err) => fail(`Could not open the shared map: ${err.message}`, 1));
+    const until = await s.unshare();
+    const title = s.title;
+    s.close();
+    if (!until) fail('It could not be stopped just now.', 1);
+    keepStarted(started().map((e) => (secretOf(e.link) === secretOf(link) ? { ...e, stopped: until } : e)));
+    out = { stopped: true, title, until: new Date(until).toISOString().slice(0, 10) };
+  }
+  say(JSON.stringify({ stopped: true, title: out.title, until: out.until }));
+  process.exit(0);
 } else if (command === 'end') {
   const at = place();
   const here = opt.share ? null : await knock(at, { hello: true }, 1500).catch(() => null);

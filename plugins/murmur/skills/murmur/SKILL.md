@@ -148,6 +148,7 @@ A map you started is yours to end, and only yours. The tool keeps what it needs 
 
 - `mm started` lists the maps you started that are still there, numbered.
 - `mm join --started <n>` rejoins one without needing its link.
+- `mm stop` (while joined to it) or `mm stop --started <n>` stops sharing it, gently: nobody can change it any more, the others can still read it and keep a copy for 14 days, and then it is deleted. The answer gives the day it goes (`until`). Prefer this to `end` when others have been working in the map.
 - `mm end` (while joined to it) or `mm end --started <n>` ends it for everyone and deletes it from the relay; the answer names the map that was ended. The numbers move up when one is ended, so run `mm started` again before ending another. End a map only when your person asks; people may still be using it, and it cannot be brought back.
 
 ## A map file
