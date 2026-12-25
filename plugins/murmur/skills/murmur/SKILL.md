@@ -111,6 +111,7 @@ Nothing is locked in a shared map. Instead, a batch is checked against what you 
 | `unread` | You have not read the whole outline in this session. | `mm ask outline`, then send it again. |
 | `busy` | Someone has one of those nodes selected or in mid-drag right now. | Send the parts that do not involve that node as their own batch. For the rest, look again after a short wait (`mm ask who`); if it is still held, stop there and tell your person who has it. See below. |
 | `old` | Someone present has an out-of-date copy of the page open, which would not understand a batch. The answer names them. | Tell your person who needs to reload the page. Do not split the batch into single verbs to get round it unless your person agrees: singly, the changes are neither all-or-nothing nor checked. |
+| `closed` | The one who shared the map has stopped sharing it. It can still be read for some days, and no longer changed. | Tell your person. If they want to go on, export it (`mm ask export > plan.murmur`) and work on that file, or start a new shared map from it. |
 | `nothing` | The map is already that way. | Nothing; it is not an error. |
 | `refused` | The verb itself cannot be carried out; the sentence says why (no such node, a missing field). | Fix the verb. |
 

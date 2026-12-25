@@ -81,6 +81,8 @@ export function readLink(link) {
   const page = String(link).trim().split('#')[0];
   return { page, secret: found[1] };
 }
+const NOT_SHARED = 'This map is no longer shared, so it cannot be changed here. Keep a copy to go on working on it.';
+
 // Where a page's relay is: beside it.
 export const relayFor = (page) => new URL('relay/', new URL(page.endsWith('/') || page.endsWith('.html') ? page : page + '/')).href.replace(/^http/, 'ws');
 
@@ -145,6 +147,7 @@ class Session {
     this.live = false;
     this.ended = false;
     this.owns = false;
+    this.closedUntil = null;
     this.queue = []; // changes waiting to be kept by the relay, in order
     this.listeners = new Map();
     this.inbox = Promise.resolve();
@@ -201,6 +204,7 @@ class Session {
       if (msg.t === 'ready') {
         this.conn = msg.conn;
         this.owns = msg.owner;
+        this.closedUntil = msg.closed || null; // sharing was stopped: when the map goes from the relay
         this.retry = 0;
         if (msg.head < this.head) return this.stop('The shared map at the relay is older than the one here. It may have been ended and started again.', 'gone');
         this.live = true;
@@ -218,6 +222,12 @@ class Session {
         if (msg.why === 'owner') return this.emit('refused', why);
         return this.stop(why, msg.why);
       }
+      if (msg.t === 'closed') {
+        // the one who shared it has stopped: it can still be read and copied until then
+        this.closedUntil = msg.until;
+        this.emit('state');
+        return this.emit('closed', msg.until);
+      }
       if (msg.t === 'stale') {
         const item = this.queue[0];
         if (item && hex(item.id) === msg.id) item.sent = false;
@@ -227,7 +237,7 @@ class Session {
         const item = this.queue[0];
         if (item && hex(item.id) === msg.id) {
           this.queue.shift();
-          item.reject(fail('refused', msg.why === 'size' ? 'That is too large to share (the limit for one change is about 11 MB).' : 'This shared map is full: the relay keeps at most 64 MB for one map.'));
+          item.reject(msg.why === 'closed' ? fail('closed', NOT_SHARED) : fail('refused', msg.why === 'size' ? 'That is too large to share (the limit for one change is about 11 MB).' : 'This shared map is full: the relay keeps at most 64 MB for one map.'));
         }
         return this.pump();
       }
@@ -404,6 +414,7 @@ class Session {
   // carried out here; until then it waits, through any loss of connection.
   submit(verb, by = 'someone', { joins = false, tag, complete = false } = {}) {
     if (this.ended) return Promise.reject(fail('ended', this.why));
+    if (this.closedUntil) return Promise.reject(fail('closed', NOT_SHARED));
     return new Promise((resolve, reject) => {
       this.queue.push({ verb, by: String(by), joins: joins === true, tag, complete, id: random(16), resolve, reject });
       this.emit('state');
@@ -469,6 +480,18 @@ class Session {
   }
   end() {
     if (this.live && this.owner) this.ws.send(JSON.stringify({ t: 'end', owner: this.owner }));
+  }
+
+  // Stop sharing without taking the map from those who have it: nothing more
+  // can be changed, and it stays at the relay for some days to be read and
+  // copied. Only the one who started the share can. Answers with the day it goes.
+  unshare() {
+    if (!this.live || !this.owner) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const off = this.on('closed', (until) => (off && off(), resolve(until)));
+      this.ws.send(JSON.stringify({ t: 'close', owner: this.owner }));
+      setTimeout(() => resolve(this.closedUntil), 5000);
+    });
   }
 
   // Who else, just now, has one of these nodes selected or is dragging it: to ask before changing it under
